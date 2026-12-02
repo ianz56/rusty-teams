@@ -217,6 +217,7 @@ async fn supervise(
             Err(error) => {
                 let state = classify_session_error(&error);
                 let wait = retry_after(&state);
+                request_login_window(transport.as_ref(), &state);
                 let _ = events.send(BackendEvent::Connection(state));
                 // UnsupportedAccount waits a minute: no sign-in loop, and a work account in the same browser is picked up.
                 tokio::time::sleep(wait).await;
@@ -255,7 +256,7 @@ async fn supervise(
     let engine = Arc::new(engine);
     let _ = events.send(BackendEvent::Engine(engine.clone()));
     let ring_events = events.clone();
-    let launcher = CallLauncher::start(transport, ringable, move |event| {
+    let launcher = CallLauncher::start(transport.clone(), ringable, move |event| {
         let _ = ring_events.send(BackendEvent::Ring(event));
     });
     let _ = events.send(BackendEvent::Calls(launcher));
@@ -280,7 +281,7 @@ async fn supervise(
     tokio::spawn(calendar_loop(home, store.clone(), events.clone()));
     tokio::spawn(pins_loop(session, events.clone()));
     tokio::spawn(presence_resubscribe_loop(engine.clone()));
-    refresh_loop(engine, events, nudges, open_guest).await;
+    refresh_loop(engine, events, nudges, open_guest, transport).await;
 }
 
 /// Gives the MSAL cache key an expiry once the page is signed in, so the next start can read the
@@ -386,6 +387,7 @@ async fn refresh_loop(
     events: EventSender,
     mut nudges: mpsc::UnboundedReceiver<()>,
     open_guest: Option<(String, Session)>,
+    transport: Arc<dyn Transport>,
 ) {
     let mut interval = tokio::time::interval(REFRESH_INTERVAL);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -429,10 +431,21 @@ async fn refresh_loop(
                 }
                 let state = classify_core_error(&error);
                 let wait = retry_after(&state);
+                if open_guest.is_none() {
+                    request_login_window(transport.as_ref(), &state);
+                }
                 let _ = events.send(BackendEvent::Connection(state));
                 tokio::time::sleep(wait).await;
             }
         }
+    }
+}
+
+fn request_login_window(transport: &dyn Transport, state: &ConnectionState) {
+    if matches!(state, ConnectionState::LoginRequired)
+        && let Err(error) = transport.request_login_window()
+    {
+        crate::diagnostics::record(format!("sign-in window request failed: {error}"));
     }
 }
 

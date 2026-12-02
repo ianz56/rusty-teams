@@ -13,7 +13,8 @@ Options were: a stored refresh token, an embedded engine per OS, or a real Chrom
 
 ## Decision
 
-Windows keeps WebView2.
+Windows keeps WebView2 and shows its window when the home session needs interactive sign-in,
+even if the Teams page has not redirected to Microsoft's login page yet.
 
 On Linux and macOS the app starts Chrome or Chromium with remote debugging and its own profile, shows it for login, and hides it again afterwards. A Firefox browser works the same way over WebDriver BiDi. The app finds Chrome in the usual install locations. Only that managed Chrome may be stopped via the debug port. A second launch brings the existing instance forward. The UI can paint from the local cache before the network answers.
 

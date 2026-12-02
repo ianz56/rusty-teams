@@ -482,6 +482,7 @@ fn drain(shared: &Rc<Shared>) {
             UiRequest::Subscribe { app, sink } => shared.subscribers.borrow_mut().add(app, sink),
             UiRequest::Wake { app } => wake(shared, app),
             UiRequest::Hold { app, held } => hold(shared, app, held),
+            UiRequest::RequestLogin => prompt_login(shared, App::Teams),
             UiRequest::Retry => {
                 if !shared.state.borrow().ready && !shared.restarting.replace(true) {
                     restart(shared);
