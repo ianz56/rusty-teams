@@ -33,6 +33,7 @@ pub(crate) enum UiRequest {
         app: App,
         held: bool,
     },
+    RequestLogin,
     Retry,
     OpenDialog {
         id: u64,
@@ -151,6 +152,10 @@ impl Transport for WebViewTransport {
         Box::pin(async move { self.send(UiRequest::Wake { app }) })
     }
 
+    fn request_login_window(&self) -> Result<()> {
+        self.send(UiRequest::RequestLogin)
+    }
+
     fn hold(&self, app: App, held: bool) {
         let _ = self.send(UiRequest::Hold { app, held });
     }
@@ -220,6 +225,16 @@ mod tests {
         let error = ui.transport.check().await.unwrap_err();
         assert!(matches!(error, Error::NoBrowser { .. }), "{error}");
         assert!(matches!(ui.requests.try_recv(), Ok(UiRequest::Retry)));
+    }
+
+    #[test]
+    fn login_window_requests_reach_the_ui_thread() {
+        let ui = fake_ui();
+        ui.transport.request_login_window().unwrap();
+        assert!(matches!(
+            ui.requests.try_recv(),
+            Ok(UiRequest::RequestLogin)
+        ));
     }
 
     #[tokio::test]

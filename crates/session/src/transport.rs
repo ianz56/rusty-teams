@@ -27,6 +27,11 @@ pub trait Transport: Send + Sync {
     /// Reloads the app so it fetches tokens again.
     fn wake(&self, app: App) -> BoxFuture<'_, Result<()>>;
 
+    /// Shows the app's sign-in window when the current session needs interactive authentication.
+    fn request_login_window(&self) -> Result<()> {
+        Ok(())
+    }
+
     fn diagnose(&self) -> BoxFuture<'_, Result<Diagnosis>>;
 
     /// Whether the transport accepts raw CDP methods. WebDriver BiDi does not, so session-level
